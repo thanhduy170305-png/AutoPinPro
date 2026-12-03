@@ -19,6 +19,11 @@ object PinConfig {
     @Volatile var autoCloseCart: Boolean = true
     @Volatile var enableCommentScan: Boolean = true
 
+    // Seeding thời gian nhấp & vuốt (ms)
+    @Volatile var tapDurationMs: Int = 85
+    @Volatile var swipeDurationMs: Int = 520
+    @Volatile var stepDelayMs: Int = 1100
+
     @Volatile var isRunning: Boolean = false
     @Volatile var totalPinned: Int = 0
     @Volatile var detectedCartCount: Int = 0
@@ -33,7 +38,7 @@ object PinConfig {
     var onStatusUpdate: ((String) -> Unit)? = null
 
     fun saveSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v6_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v7_prefs", Context.MODE_PRIVATE)
         prefs.edit()
             .putString("platform", platform.name)
             .putString("mode", mode.name)
@@ -45,11 +50,14 @@ object PinConfig {
             .putInt("voucherEveryN", voucherEveryN)
             .putBoolean("autoCloseCart", autoCloseCart)
             .putBoolean("enableCommentScan", enableCommentScan)
+            .putInt("tapDurationMs", tapDurationMs)
+            .putInt("swipeDurationMs", swipeDurationMs)
+            .putInt("stepDelayMs", stepDelayMs)
             .apply()
     }
 
     fun loadSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v6_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v7_prefs", Context.MODE_PRIVATE)
         platform = runCatching {
             Platform.valueOf(prefs.getString("platform", Platform.SHOPEE.name) ?: Platform.SHOPEE.name)
         }.getOrDefault(Platform.SHOPEE)
@@ -71,6 +79,10 @@ object PinConfig {
         voucherEveryN = prefs.getInt("voucherEveryN", 3).coerceAtLeast(1)
         autoCloseCart = prefs.getBoolean("autoCloseCart", true)
         enableCommentScan = prefs.getBoolean("enableCommentScan", true)
+
+        tapDurationMs = prefs.getInt("tapDurationMs", 85).coerceIn(40, 280)
+        swipeDurationMs = prefs.getInt("swipeDurationMs", 520).coerceIn(220, 1400)
+        stepDelayMs = prefs.getInt("stepDelayMs", 1100).coerceIn(500, 3500)
     }
 
     fun resetSession() {
@@ -85,6 +97,25 @@ object PinConfig {
         if (detectedCartCount > 0) return detectedCartCount
         val customMax = customList.maxOrNull() ?: 0
         return maxOf(maxCount, customMax).coerceAtLeast(1)
+    }
+
+    fun seededTapDurationMs(): Long {
+        val base = tapDurationMs.coerceIn(40, 280)
+        val spread = (base * 0.22f).toInt().coerceAtLeast(10)
+        return (base + Random.nextInt(-spread, spread + 1)).coerceIn(35, 320).toLong()
+    }
+
+    fun seededSwipeDurationMs(smallStep: Boolean = false): Long {
+        val base = if (smallStep) (swipeDurationMs * 0.78f).toInt() else swipeDurationMs
+        val clamped = base.coerceIn(200, 1400)
+        val spread = (clamped * 0.14f).toInt().coerceAtLeast(20)
+        return (clamped + Random.nextInt(-spread, spread + 1)).coerceIn(180, 1600).toLong()
+    }
+
+    fun seededStepDelayMs(multiplier: Float = 1.0f): Long {
+        val base = (stepDelayMs * multiplier).toInt().coerceIn(450, 4000)
+        val spread = (base * 0.15f).toInt().coerceAtLeast(60)
+        return (base + Random.nextInt(-spread, spread + 1)).coerceIn(400, 4500).toLong()
     }
 
     fun nextTargetProduct(): Int {

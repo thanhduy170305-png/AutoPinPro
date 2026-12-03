@@ -31,6 +31,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swAutoCloseCart: SwitchCompat
     private lateinit var swCommentScan: SwitchCompat
 
+    private lateinit var btnSpeedFast: TextView
+    private lateinit var btnSpeedBalanced: TextView
+    private lateinit var btnSpeedSmooth: TextView
+    private lateinit var etTapMs: EditText
+    private lateinit var etSwipeMs: EditText
+    private lateinit var etStepDelayMs: EditText
+
     private lateinit var btnModeSeq: TextView
     private lateinit var btnModeRand: TextView
     private lateinit var btnModeSeed: TextView
@@ -80,6 +87,13 @@ class MainActivity : AppCompatActivity() {
         swAutoCloseCart = findViewById(R.id.swAutoCloseCart)
         swCommentScan = findViewById(R.id.swCommentScan)
 
+        btnSpeedFast = findViewById(R.id.btnSpeedFast)
+        btnSpeedBalanced = findViewById(R.id.btnSpeedBalanced)
+        btnSpeedSmooth = findViewById(R.id.btnSpeedSmooth)
+        etTapMs = findViewById(R.id.etTapMs)
+        etSwipeMs = findViewById(R.id.etSwipeMs)
+        etStepDelayMs = findViewById(R.id.etStepDelayMs)
+
         btnModeSeq = findViewById(R.id.btnModeSeq)
         btnModeRand = findViewById(R.id.btnModeRand)
         btnModeSeed = findViewById(R.id.btnModeSeed)
@@ -107,6 +121,11 @@ class MainActivity : AppCompatActivity() {
 
         swAutoCloseCart.isChecked = PinConfig.autoCloseCart
         swCommentScan.isChecked = PinConfig.enableCommentScan
+
+        etTapMs.setText(PinConfig.tapDurationMs.toString())
+        etSwipeMs.setText(PinConfig.swipeDurationMs.toString())
+        etStepDelayMs.setText(PinConfig.stepDelayMs.toString())
+        highlightSpeedPreset(PinConfig.swipeDurationMs)
 
         etMaxCount.setText(PinConfig.maxCount.toString())
         etCustomList.setText(PinConfig.customList.joinToString(", "))
@@ -154,6 +173,10 @@ class MainActivity : AppCompatActivity() {
                 swAutoCloseCart.isChecked = true
             }
         }
+
+        btnSpeedFast.setOnClickListener { applySpeedPreset(65, 360, 850) }
+        btnSpeedBalanced.setOnClickListener { applySpeedPreset(85, 520, 1100) }
+        btnSpeedSmooth.setOnClickListener { applySpeedPreset(115, 700, 1500) }
 
         btnModeSeq.setOnClickListener {
             selectedMode = PinMode.SEQUENTIAL
@@ -209,11 +232,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun applySpeedPreset(tapMs: Int, swipeMs: Int, stepDelayMs: Int) {
+        etTapMs.setText(tapMs.toString())
+        etSwipeMs.setText(swipeMs.toString())
+        etStepDelayMs.setText(stepDelayMs.toString())
+        highlightSpeedPreset(swipeMs)
+    }
+
+    private fun highlightSpeedPreset(swipeMs: Int) {
+        val list = listOf(
+            Triple(btnSpeedFast, "Nhanh", swipeMs <= 420),
+            Triple(btnSpeedBalanced, "Chuẩn", swipeMs in 421..600),
+            Triple(btnSpeedSmooth, "Mượt / Chậm", swipeMs > 600)
+        )
+        for ((btn, label, active) in list) {
+            if (active) {
+                btn.setBackgroundResource(R.drawable.bg_chip_selected)
+                btn.setTextColor(Color.parseColor("#00E676"))
+                btn.text = "$label ✓"
+            } else {
+                btn.setBackgroundResource(R.drawable.bg_chip_normal)
+                btn.setTextColor(Color.parseColor("#C9D1D9"))
+                btn.text = label
+            }
+        }
+    }
+
     private fun saveCurrentSettings() {
         PinConfig.platform = selectedPlatform
         PinConfig.mode = selectedMode
         PinConfig.autoCloseCart = swAutoCloseCart.isChecked
         PinConfig.enableCommentScan = swCommentScan.isChecked
+
+        PinConfig.tapDurationMs = etTapMs.text.toString().toIntOrNull()?.coerceIn(40, 280) ?: 85
+        PinConfig.swipeDurationMs = etSwipeMs.text.toString().toIntOrNull()?.coerceIn(220, 1400) ?: 520
+        PinConfig.stepDelayMs = etStepDelayMs.text.toString().toIntOrNull()?.coerceIn(500, 3500) ?: 1100
+
         PinConfig.maxCount = etMaxCount.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 10
         PinConfig.customList = etCustomList.text.toString()
             .split(",", " ", ";")

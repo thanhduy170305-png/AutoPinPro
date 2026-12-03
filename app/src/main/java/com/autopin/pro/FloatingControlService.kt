@@ -53,7 +53,7 @@ class FloatingControlService : Service() {
     }
 
     private fun startForegroundNotification() {
-        val channelId = "autopin_v6_channel"
+        val channelId = "autopin_v7_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
@@ -64,8 +64,8 @@ class FloatingControlService : Service() {
         }
 
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("AutoPin Pro v6 đang hoạt động")
-            .setContentText("Đang quản lý ghim SP & bắt số bình luận Live")
+            .setContentTitle("AutoPin Pro v7 đang hoạt động")
+            .setContentText("Quản lý ghim SP & bắt số bình luận Live")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .build()
