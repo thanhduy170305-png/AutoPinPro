@@ -18,12 +18,25 @@ class AutoPinAccessibilityService : AccessibilityService() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var currentTask: Runnable? = null
+    private var activeTask: Runnable? = null
+    private var countdownTask: Runnable? = null
 
-    private val pinButtonKeywords = listOf("ghim", "hiển thị", "pin", "show")
-    private val ignorePinKeywords = listOf("bỏ ghim", "đang ghim", "unpin", "đã ghim", "ẩn")
-    private val voucherTabKeywords = listOf("mã giảm giá", "voucher", "phiếu giảm giá", "ưu đãi")
-    private val voucherActionKeywords = listOf("hiển thị", "ghim", "phát", "pin", "show")
+    private val pinKeywordsShopee = listOf("hiển thị", "ghim", "hiện", "show", "pin")
+    private val pinKeywordsTikTok = listOf("ghim", "pin", "hiển thị", "show")
+    private val ignoreKeywords = listOf(
+        "bỏ ghim", "hủy ghim", "huỷ ghim", "đang ghim", "đang hiển thị",
+        "đã ghim", "ẩn", "unpin", "pinned", "hide", "remove", "xóa", "xoá"
+    )
+
+    private val voucherEntryKeywords = listOf(
+        "mã giảm giá", "voucher", "phiếu giảm giá", "coupon", "ưu đãi", "khuyến mãi"
+    )
+    private val voucherActionKeywords = listOf(
+        "hiển thị", "phát", "ghim", "tung", "pin", "show"
+    )
+    private val productTabKeywords = listOf(
+        "sản phẩm", "giỏ hàng", "products", "product", "tất cả"
+    )
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -31,6 +44,7 @@ class AutoPinAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Không xử lý sự kiện thừa để tránh tốn CPU/lag livestream
     }
 
     override fun onInterrupt() {
@@ -45,56 +59,81 @@ class AutoPinAccessibilityService : AccessibilityService() {
 
     fun startLoop() {
         stopLoop()
-        PinConfig.updateStatus("Đang bắt đầu...")
-        scheduleNextCycle(1200L)
+        PinConfig.updateStatus("Đang khởi động...")
+        postTask(900L) { runOneCycle() }
     }
 
     fun stopLoop() {
-        currentTask?.let { handler.removeCallbacks(it) }
-        currentTask = null
+        activeTask?.let { handler.removeCallbacks(it) }
+        countdownTask?.let { handler.removeCallbacks(it) }
+        activeTask = null
+        countdownTask = null
     }
 
     fun triggerVoucherPinNow() {
-        PinConfig.updateStatus("Đang ghim Mã giảm giá...")
+        PinConfig.updateStatus("Đang tìm & tung Mã GG...")
         handler.post {
-            executeVoucherPin {
-                PinConfig.updateStatus("Hoàn tất ghim Mã giảm giá")
+            executeVoucherPin { success ->
+                val label = if (success) "Đã ghim Mã GG!" else "Không thấy mục Mã GG"
+                PinConfig.updateStatus("$label • Đã ghim: ${PinConfig.totalPinned}")
             }
         }
     }
 
-    private fun scheduleNextCycle(delayMs: Long) {
-        if (!PinConfig.isRunning) return
-        val runnable = Runnable { runOneCycle() }
-        currentTask = runnable
-        handler.postDelayed(runnable, delayMs)
+    private fun postTask(delayMs: Long, block: () -> Unit) {
+        activeTask?.let { handler.removeCallbacks(it) }
+        val r = Runnable {
+            if (PinConfig.isRunning) block()
+        }
+        activeTask = r
+        handler.postDelayed(r, delayMs)
+    }
+
+    private fun startCountdownAndNext(prefix: String, seconds: Int) {
+        countdownTask?.let { handler.removeCallbacks(it) }
+        var remain = seconds
+        val tick = object : Runnable {
+            override fun run() {
+                if (!PinConfig.isRunning) return
+                if (remain <= 0) {
+                    runOneCycle()
+                    return
+                }
+                PinConfig.updateStatus("$prefix • ${remain}s (Tổng: ${PinConfig.totalPinned})")
+                remain--
+                handler.postDelayed(this, 1000L)
+            }
+        }
+        countdownTask = tick
+        handler.post(tick)
     }
 
     private fun runOneCycle() {
         if (!PinConfig.isRunning) return
 
+        // Kiểm tra chu kỳ tung Mã giảm giá
         if (PinConfig.enableVoucher && PinConfig.pinnedSinceVoucher >= PinConfig.voucherEveryN) {
             PinConfig.pinnedSinceVoucher = 0
-            PinConfig.updateStatus("Đến chu kỳ ghim Mã giảm giá...")
-            executeVoucherPin {
-                val nextDelay = PinConfig.nextDelayMillis()
-                PinConfig.updateStatus("Đã ghim Mã GG | Chờ ${nextDelay / 1000}s")
-                scheduleNextCycle(nextDelay)
+            PinConfig.updateStatus("Đang ghim Mã giảm giá...")
+            executeVoucherPin { success ->
+                val waitSec = PinConfig.nextDelaySeconds()
+                val label = if (success) "Đã ghim Mã GG" else "Bỏ qua Mã GG"
+                startCountdownAndNext(label, waitSec)
             }
             return
         }
 
         val targetIndex = PinConfig.nextTargetProduct()
-        PinConfig.updateStatus("Đang ghim SP #$targetIndex...")
-        findAndPinProduct(targetIndex, attemptsLeft = 6) { success ->
-            val nextDelay = PinConfig.nextDelayMillis()
+        PinConfig.updateStatus("Đang tìm SP #$targetIndex...")
+        findAndPinProduct(targetIndex, attemptsLeft = 7) { success ->
+            val waitSec = PinConfig.nextDelaySeconds()
             if (success) {
+                PinConfig.totalPinned++
                 PinConfig.pinnedSinceVoucher++
-                PinConfig.updateStatus("Đã ghim SP #$targetIndex | Chờ ${nextDelay / 1000}s")
+                startCountdownAndNext("SP #$targetIndex OK", waitSec)
             } else {
-                PinConfig.updateStatus("Chưa thấy SP #$targetIndex | Chờ ${nextDelay / 1000}s")
+                startCountdownAndNext("Chưa thấy SP #$targetIndex", waitSec)
             }
-            scheduleNextCycle(nextDelay)
         }
     }
 
@@ -104,31 +143,22 @@ class AutoPinAccessibilityService : AccessibilityService() {
         onComplete: (Boolean) -> Unit
     ) {
         if (!PinConfig.isRunning) return
-
-        if (PinConfig.useManualCoords && PinConfig.spPinX > 0f && PinConfig.spPinY > 0f) {
-            tapCoordinatesHumanLike(PinConfig.spPinX, PinConfig.spPinY)
-            onComplete(true)
-            return
-        }
-
         val root = rootInActiveWindow
         if (root == null) {
-            if (PinConfig.spPinX > 0f && PinConfig.spPinY > 0f) {
-                tapCoordinatesHumanLike(PinConfig.spPinX, PinConfig.spPinY)
-                onComplete(true)
-            } else {
-                onComplete(false)
-            }
+            onComplete(false)
             return
         }
 
         val allNodes = collectNodes(root)
         val screenHeight = resources.displayMetrics.heightPixels
 
+        // Bước 1: Tìm đúng nhãn số thứ tự SP nằm trong vùng danh sách giỏ hàng
         val indexNode = allNodes.firstOrNull { node ->
             val txt = node.text?.toString()?.trim() ?: return@firstOrNull false
             val rect = Rect().apply { node.getBoundsInScreen(this) }
-            rect.top > screenHeight * 0.2 && isExactProductIndex(txt, targetIndex)
+            rect.top > screenHeight * 0.14 &&
+                rect.bottom < screenHeight * 0.96 &&
+                isExactProductIndex(txt, targetIndex)
         }
 
         if (indexNode != null) {
@@ -140,16 +170,18 @@ class AutoPinAccessibilityService : AccessibilityService() {
             }
         }
 
+        // Bước 2: Fallback khi app ẩn nhãn số thứ tự trên màn hình (nhất là một số bản TikTok Live)
         if (attemptsLeft <= 1) {
-            val visiblePinButtons = allNodes.filter { isPinButton(it) }
-            if (visiblePinButtons.isNotEmpty()) {
-                val pickIdx = (targetIndex - 1).coerceIn(0, visiblePinButtons.lastIndex)
-                tapNodeHumanLike(visiblePinButtons[pickIdx])
-                onComplete(true)
-                return
-            }
-            if (PinConfig.spPinX > 0f && PinConfig.spPinY > 0f) {
-                tapCoordinatesHumanLike(PinConfig.spPinX, PinConfig.spPinY)
+            val visiblePins = allNodes
+                .filter { isPinButton(it) }
+                .sortedBy { node ->
+                    val r = Rect()
+                    node.getBoundsInScreen(r)
+                    r.top
+                }
+            if (visiblePins.isNotEmpty()) {
+                val pickIdx = (targetIndex - 1) % visiblePins.size
+                tapNodeHumanLike(visiblePins[pickIdx])
                 onComplete(true)
                 return
             }
@@ -157,7 +189,16 @@ class AutoPinAccessibilityService : AccessibilityService() {
             return
         }
 
-        val visibleIndices = allNodes.mapNotNull { parseProductIndex(it.text?.toString()) }
+        // Bước 3: Tự xác định hướng cuộn (xuống hay lên) theo các số SP đang thấy
+        val visibleIndices = allNodes.mapNotNull { node ->
+            val rect = Rect().apply { node.getBoundsInScreen(this) }
+            if (rect.top > screenHeight * 0.14 && rect.bottom < screenHeight * 0.96) {
+                parseProductIndex(node.text?.toString())
+            } else {
+                null
+            }
+        }
+
         val scrollDown = if (visibleIndices.isNotEmpty()) {
             val maxVisible = visibleIndices.maxOrNull() ?: targetIndex
             val minVisible = visibleIndices.minOrNull() ?: targetIndex
@@ -167,72 +208,105 @@ class AutoPinAccessibilityService : AccessibilityService() {
                 else -> true
             }
         } else {
-            true
+            attemptsLeft > 3
         }
 
         swipeListHumanLike(scrollDown)
-        handler.postDelayed({
+        postTask(900L) {
             findAndPinProduct(targetIndex, attemptsLeft - 1, onComplete)
-        }, 950L)
+        }
     }
 
-    private fun executeVoucherPin(onDone: () -> Unit) {
-        if (PinConfig.voucherOpenX > 0f && PinConfig.voucherOpenY > 0f &&
-            PinConfig.voucherPinX > 0f && PinConfig.voucherPinY > 0f
-        ) {
-            tapCoordinatesHumanLike(PinConfig.voucherOpenX, PinConfig.voucherOpenY)
-            handler.postDelayed({
-                tapCoordinatesHumanLike(PinConfig.voucherPinX, PinConfig.voucherPinY)
-                handler.postDelayed({ onDone() }, 1000L)
-            }, 1300L)
+    private fun executeVoucherPin(onDone: (Boolean) -> Unit) {
+        val root = rootInActiveWindow ?: run { onDone(false); return }
+        val allNodes = collectNodes(root)
+
+        val voucherEntry = allNodes.firstOrNull { node ->
+            val combined = "${node.text ?: ""} ${node.contentDescription ?: ""}".trim().lowercase()
+            combined.length <= 28 && voucherEntryKeywords.any { kw -> combined.contains(kw) }
+        }
+
+        if (voucherEntry == null) {
+            onDone(false)
             return
         }
 
-        val root = rootInActiveWindow ?: run { onDone(); return }
+        tapNodeHumanLike(voucherEntry)
+
+        handler.postDelayed({
+            val popupRoot = rootInActiveWindow
+            var pinnedVoucher = false
+            if (popupRoot != null) {
+                val popupNodes = collectNodes(popupRoot)
+                val actionBtn = popupNodes.firstOrNull { node ->
+                    val t = node.text?.toString()?.trim()?.lowercase() ?: return@firstOrNull false
+                    t.length <= 18 &&
+                        voucherActionKeywords.any { kw -> t == kw || t.startsWith(kw) } &&
+                        ignoreKeywords.none { bad -> t.contains(bad) }
+                }
+                if (actionBtn != null) {
+                    tapNodeHumanLike(actionBtn)
+                    pinnedVoucher = true
+                }
+            }
+
+            // Tự quay lại tab Sản phẩm nếu đang ở trong tab Voucher
+            handler.postDelayed({
+                returnToProductListIfNeeded()
+                handler.postDelayed({ onDone(pinnedVoucher) }, 600L)
+            }, 950L)
+        }, 1350L)
+    }
+
+    private fun returnToProductListIfNeeded() {
+        val root = rootInActiveWindow ?: return
         val allNodes = collectNodes(root)
-        val voucherEntry = allNodes.firstOrNull { node ->
-            val text = "${node.text ?: ""} ${node.contentDescription ?: ""}".lowercase()
-            voucherTabKeywords.any { kw -> text.contains(kw) }
+
+        // Nếu thấy tab "Sản phẩm" / "Giỏ hàng", chạm để quay về danh sách SP
+        val productTab = allNodes.firstOrNull { node ->
+            val combined = "${node.text ?: ""} ${node.contentDescription ?: ""}".trim().lowercase()
+            combined.length <= 20 && productTabKeywords.any { kw -> combined == kw || combined.startsWith(kw) }
+        }
+        if (productTab != null) {
+            tapNodeHumanLike(productTab)
+            return
         }
 
-        if (voucherEntry != null) {
-            tapNodeHumanLike(voucherEntry)
-            handler.postDelayed({
-                val popupRoot = rootInActiveWindow
-                if (popupRoot != null) {
-                    val popupNodes = collectNodes(popupRoot)
-                    val actionBtn = popupNodes.firstOrNull { node ->
-                        val t = node.text?.toString()?.trim()?.lowercase() ?: return@firstOrNull false
-                        voucherActionKeywords.any { t == it || t.contains(it) } &&
-                                ignorePinKeywords.none { t.contains(it) }
-                    }
-                    if (actionBtn != null) {
-                        tapNodeHumanLike(actionBtn)
-                    }
-                }
-                handler.postDelayed({ onDone() }, 1000L)
-            }, 1300L)
-        } else {
-            onDone()
+        // Nếu không thấy nút Ghim SP nào nữa (đang bị popup voucher che), bấm Back 1 lần
+        val hasPinButtons = allNodes.any { isPinButton(it) }
+        if (!hasPinButtons) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
         }
     }
 
     private fun isExactProductIndex(text: String, target: Int): Boolean {
-        val clean = text.replace("#", "").replace("SP", "", ignoreCase = true).trim()
-        return clean == target.toString() || clean == target.toString().padStart(2, '0')
+        val clean = text
+            .replace("#", "")
+            .replace(".", "")
+            .replace("SP", "", ignoreCase = true)
+            .trim()
+        if (clean.isEmpty() || clean.length > 4) return false
+        val num = clean.toIntOrNull() ?: return false
+        return num == target
     }
 
     private fun parseProductIndex(text: String?): Int? {
-        if (text.isNullOrBlank() || text.length > 5) return null
-        val clean = text.replace("#", "").trim()
+        if (text.isNullOrBlank() || text.length > 6) return null
+        val clean = text
+            .replace("#", "")
+            .replace(".", "")
+            .replace("SP", "", ignoreCase = true)
+            .trim()
         return clean.toIntOrNull()?.takeIf { it in 1..500 }
     }
 
     private fun isPinButton(node: AccessibilityNodeInfo): Boolean {
         val t = node.text?.toString()?.trim()?.lowercase() ?: return false
-        if (t.length > 15) return false
-        return pinButtonKeywords.any { t == it || t.startsWith(it) } &&
-                ignorePinKeywords.none { t.contains(it) }
+        if (t.isEmpty() || t.length > 16) return false
+        if (ignoreKeywords.any { bad -> t.contains(bad) }) return false
+
+        val keywords = if (PinConfig.platform == Platform.SHOPEE) pinKeywordsShopee else pinKeywordsTikTok
+        return keywords.any { kw -> t == kw || t.startsWith(kw) }
     }
 
     private fun findPinButtonNearNode(
@@ -240,6 +314,8 @@ class AutoPinAccessibilityService : AccessibilityService() {
         allNodes: List<AccessibilityNodeInfo>
     ): AccessibilityNodeInfo? {
         val idxRect = Rect().apply { indexNode.getBoundsInScreen(this) }
+        val maxRowDeltaPx = (145f * resources.displayMetrics.density).toInt()
+
         return allNodes
             .filter { isPinButton(it) }
             .minByOrNull { btn ->
@@ -248,20 +324,20 @@ class AutoPinAccessibilityService : AccessibilityService() {
             }
             ?.takeIf { btn ->
                 val btnRect = Rect().apply { btn.getBoundsInScreen(this) }
-                abs(btnRect.centerY() - idxRect.centerY()) < 260
+                abs(btnRect.centerY() - idxRect.centerY()) <= maxRowDeltaPx
             }
     }
 
     private fun collectNodes(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
         val list = mutableListOf<AccessibilityNodeInfo>()
-        fun traverse(node: AccessibilityNodeInfo?) {
-            if (node == null) return
+        fun traverse(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 28) return
             list.add(node)
             for (i in 0 until node.childCount) {
-                traverse(node.getChild(i))
+                traverse(node.getChild(i), depth + 1)
             }
         }
-        traverse(root)
+        traverse(root, 0)
         return list
     }
 
@@ -272,12 +348,11 @@ class AutoPinAccessibilityService : AccessibilityService() {
             node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             return
         }
-        tapCoordinatesHumanLike(rect.centerX().toFloat(), rect.centerY().toFloat())
-    }
+        val maxJx = (rect.width() / 6).coerceIn(2, 8)
+        val maxJy = (rect.height() / 6).coerceIn(2, 8)
+        val x = (rect.centerX() + Random.nextInt(-maxJx, maxJx + 1)).toFloat().coerceAtLeast(1f)
+        val y = (rect.centerY() + Random.nextInt(-maxJy, maxJy + 1)).toFloat().coerceAtLeast(1f)
 
-    private fun tapCoordinatesHumanLike(targetX: Float, targetY: Float) {
-        val x = (targetX + Random.nextInt(-6, 7)).coerceAtLeast(1f)
-        val y = (targetY + Random.nextInt(-6, 7)).coerceAtLeast(1f)
         val path = Path().apply { moveTo(x, y) }
         val duration = Random.nextLong(55, 115)
         val gesture = GestureDescription.Builder()
@@ -288,16 +363,22 @@ class AutoPinAccessibilityService : AccessibilityService() {
 
     private fun swipeListHumanLike(scrollDown: Boolean) {
         val metrics = resources.displayMetrics
-        val x = metrics.widthPixels * 0.5f + Random.nextInt(-30, 31)
-        val startY = if (scrollDown) metrics.heightPixels * 0.78f else metrics.heightPixels * 0.48f
-        val endY = if (scrollDown) metrics.heightPixels * 0.45f else metrics.heightPixels * 0.80f
+        val startX = metrics.widthPixels * 0.5f + Random.nextInt(-35, 36)
+        val endX = startX + Random.nextInt(-18, 19)
+        val startY = if (scrollDown) metrics.heightPixels * 0.78f else metrics.heightPixels * 0.46f
+        val endY = if (scrollDown) metrics.heightPixels * 0.44f else metrics.heightPixels * 0.78f
 
         val path = Path().apply {
-            moveTo(x, startY)
-            lineTo(x + Random.nextInt(-15, 16), endY)
+            moveTo(startX, startY)
+            quadTo(
+                (startX + endX) / 2f + Random.nextInt(-12, 13),
+                (startY + endY) / 2f,
+                endX,
+                endY
+            )
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, Random.nextLong(280, 420)))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, Random.nextLong(280, 430)))
             .build()
         dispatchGesture(gesture, null, null)
     }

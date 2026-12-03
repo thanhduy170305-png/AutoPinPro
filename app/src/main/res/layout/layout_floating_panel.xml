@@ -1,76 +1,152 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/floatingRoot"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:background="#E61A1A1A"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:padding="10dp">
+    android:layout_height="wrap_content">
 
-    <TextView
-        android:id="@+id/tvStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
-        android:text="Sẵn sàng (Kéo để di chuyển)"
-        android:textColor="#00E676"
-        android:textSize="11sp"
-        android:textStyle="bold" />
-
+    <!-- Chế độ bảng điều khiển đầy đủ -->
     <LinearLayout
+        android:id="@+id/panelExpanded"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:background="@drawable/bg_floating_card"
+        android:minWidth="236dp"
+        android:orientation="vertical"
+        android:padding="10dp">
 
-        <Button
-            android:id="@+id/btnToggleRun"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="5dp"
-            android:backgroundTint="#00C853"
-            android:minWidth="60dp"
-            android:paddingHorizontal="8dp"
-            android:text="CHẠY"
-            android:textColor="#000000"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+        <!-- Thanh tiêu đề nhỏ có Logo, Trạng thái & nút thu gọn/đóng -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btnPinVoucherNow"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="5dp"
-            android:backgroundTint="#FFB300"
-            android:minWidth="55dp"
-            android:paddingHorizontal="8dp"
-            android:text="MÃ GG"
-            android:textColor="#000000"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Logo"
+                android:src="@drawable/ic_logo_autopin" />
 
-        <Button
-            android:id="@+id/btnSetCoords"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="5dp"
-            android:backgroundTint="#29B6F6"
-            android:minWidth="64dp"
-            android:paddingHorizontal="8dp"
-            android:text="TỌA ĐỘ"
-            android:textColor="#000000"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            <View
+                android:id="@+id/vStatusDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_status_dot" />
 
-        <Button
-            android:id="@+id/btnClosePanel"
-            android:layout_width="34dp"
-            android:layout_height="36dp"
-            android:backgroundTint="#D32F2F"
-            android:padding="0dp"
-            android:text="X"
-            android:textColor="#FFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvPlatformTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AUTOPIN • SHOPEE"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Sẵn sàng • Đã ghim: 0"
+                    android:textColor="#00E676"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnMinimize"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_chip_normal"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="—"
+                android:textColor="#C9D1D9"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnClosePanel"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_badge_warn"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#FF5252"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Hàng nút bấm thao tác 1 chạm -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnToggleRun"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1.35"
+                android:backgroundTint="#00E676"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="▶ CHẠY"
+                android:textColor="#0A120E"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPinVoucherNow"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:backgroundTint="#FFB300"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="MÃ GG"
+                android:textColor="#1A1200"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+
+    <!-- Chế độ thu gọn thành bong bóng Logo -->
+    <FrameLayout
+        android:id="@+id/panelCollapsed"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_gravity="center"
+            android:contentDescription="Mở AutoPin Pro"
+            android:src="@drawable/ic_logo_autopin" />
+
+        <View
+            android:id="@+id/vBubbleDot"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="2dp"
+            android:background="@drawable/bg_status_dot" />
+    </FrameLayout>
+</FrameLayout>
