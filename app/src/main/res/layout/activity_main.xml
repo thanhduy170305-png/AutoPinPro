@@ -11,7 +11,6 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Header Logo & Brand -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -53,7 +52,7 @@
                         android:background="@drawable/bg_badge_ok"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="v5.0"
+                        android:text="v6.0"
                         android:textColor="#00E676"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -63,13 +62,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Tự đóng giỏ, quét bình luận khách hỏi mã &amp; ghim ngay"
+                    android:text="Tự bắt mọi số trong bình luận &amp; ghim đúng SP"
                     android:textColor="#8B949E"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Card 1: Trạng thái quyền hệ thống -->
+        <!-- Card 1: Quyền hệ thống -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -235,7 +234,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Card 3: Chế độ thông minh (Đóng giỏ + Quét bình luận) -->
+        <!-- Card 3: Đóng giỏ + Tự bắt số trong bình luận -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -248,7 +247,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="TỰ ĐÓNG GIỎ &amp; QUÉT BÌNH LUẬN KHÁCH HỎI MÃ"
+                android:text="TỰ ĐÓNG GIỎ &amp; BẮT SỐ BÌNH LUẬN THÔNG MINH"
                 android:textColor="#00E676"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -277,7 +276,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ghim xong tự thu giỏ hàng để thoáng màn hình xem bình luận"
+                        android:text="Ghim xong tự thu giỏ hàng xuống để thoáng màn hình xem bình luận"
                         android:textColor="#8B949E"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -310,7 +309,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Quét bình luận khách hỏi mã SP"
+                        android:text="Tự động bắt số trong bình luận khách"
                         android:textColor="#26C6DA"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -318,7 +317,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Khách cmt mã 1, số 8, lên 8, ghim 1... tự mở giỏ ghim ngay"
+                        android:text="Bắt mọi câu chứa số SP (VD: 2 đi ạ, xem 8 với, cái 5 còn k, 10...)"
                         android:textColor="#8B949E"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -689,7 +688,7 @@
             android:layout_marginTop="10dp"
             android:layout_marginBottom="16dp"
             android:gravity="center"
-            android:text="Ghim xong tự đóng giỏ xuống • Khách hỏi mã lập tức ghim ưu tiên"
+            android:text="Khách comment số bất kỳ trong giỏ → Tự mở giỏ ghim đúng SP rồi đóng xuống"
             android:textColor="#6E7681"
             android:textSize="11sp" />
     </LinearLayout>

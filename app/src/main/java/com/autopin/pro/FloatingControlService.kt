@@ -53,7 +53,7 @@ class FloatingControlService : Service() {
     }
 
     private fun startForegroundNotification() {
-        val channelId = "autopin_v5_channel"
+        val channelId = "autopin_v6_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
@@ -64,8 +64,8 @@ class FloatingControlService : Service() {
         }
 
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("AutoPin Pro v5 đang hoạt động")
-            .setContentText("Đang quản lý ghim SP & quét bình luận Live")
+            .setContentTitle("AutoPin Pro v6 đang hoạt động")
+            .setContentText("Đang quản lý ghim SP & bắt số bình luận Live")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .build()
@@ -195,7 +195,7 @@ class FloatingControlService : Service() {
 
     private fun updateHeaderLabel() {
         val platName = if (PinConfig.platform == Platform.SHOPEE) "SHOPEE" else "TIKTOK"
-        val modeTag = if (PinConfig.enableCommentScan) " • QUÉT BL" else ""
+        val modeTag = if (PinConfig.enableCommentScan) " • BẮT SỐ" else ""
         tvPlatformTitle?.text = "AUTOPIN • $platName$modeTag"
     }
 

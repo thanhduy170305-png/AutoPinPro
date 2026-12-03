@@ -33,7 +33,7 @@ object PinConfig {
     var onStatusUpdate: ((String) -> Unit)? = null
 
     fun saveSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v5_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v6_prefs", Context.MODE_PRIVATE)
         prefs.edit()
             .putString("platform", platform.name)
             .putString("mode", mode.name)
@@ -49,7 +49,7 @@ object PinConfig {
     }
 
     fun loadSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v5_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v6_prefs", Context.MODE_PRIVATE)
         platform = runCatching {
             Platform.valueOf(prefs.getString("platform", Platform.SHOPEE.name) ?: Platform.SHOPEE.name)
         }.getOrDefault(Platform.SHOPEE)
@@ -84,7 +84,7 @@ object PinConfig {
     fun maxAllowedCommentProduct(): Int {
         if (detectedCartCount > 0) return detectedCartCount
         val customMax = customList.maxOrNull() ?: 0
-        return maxOf(maxCount, customMax, 30)
+        return maxOf(maxCount, customMax).coerceAtLeast(1)
     }
 
     fun nextTargetProduct(): Int {
