@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#121212"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AUTOPIN PRO v2"
+            android:textColor="#00E676"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:text="Auto ghim sản phẩm &amp; mã giảm giá Shopee / TikTok Live"
+            android:textColor="#AAAAAA"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="1. Chọn nền tảng Live"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/rgPlatform"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbShopee"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="true"
+                android:text="Shopee Live"
+                android:textColor="#FF7043" />
+
+            <RadioButton
+                android:id="@+id/rbTikTok"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="TikTok Live"
+                android:textColor="#26C6DA" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2. Chế độ ghim sản phẩm"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/rgMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp">
+
+            <RadioButton
+                android:id="@+id/rbSequential"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Tuần tự từ 1 đến số lượng tùy chỉnh"
+                android:textColor="#E0E0E0" />
+
+            <RadioButton
+                android:id="@+id/rbRandom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Ngẫu nhiên trong khoảng 1 → số lượng tùy chỉnh"
+                android:textColor="#E0E0E0" />
+
+            <RadioButton
+                android:id="@+id/rbCustom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Chọn danh sách sản phẩm cụ thể (VD: 1, 3, 5, 8)"
+                android:textColor="#E0E0E0" />
+        </RadioGroup>
+
+        <EditText
+            android:id="@+id/etMaxCount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:background="#1E1E1E"
+            android:hint="Tổng số lượng SP muốn ghim (VD: 10)"
+            android:inputType="number"
+            android:padding="12dp"
+            android:text="10"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#777777" />
+
+        <EditText
+            android:id="@+id/etCustomList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="#1E1E1E"
+            android:hint="Danh sách SP cụ thể (VD: 1, 2, 5, 7)"
+            android:inputType="text"
+            android:padding="12dp"
+            android:text="1, 2, 3, 5"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#777777"
+            android:visibility="gone" />
+
+        <CheckBox
+            android:id="@+id/cbUseManualCoords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:checked="false"
+            android:text="Ưu tiên chấm tọa độ thủ công (khi đổi giao diện)"
+            android:textColor="#80CBC4" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="3. Thời gian giữ ghim &amp; Chống quét spam"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="12dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etInterval"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="#1E1E1E"
+                android:hint="Giây/SP (VD: 30)"
+                android:inputType="number"
+                android:padding="12dp"
+                android:text="30"
+                android:textColor="#FFFFFF" />
+
+            <EditText
+                android:id="@+id/etJitter"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="#1E1E1E"
+                android:hint="Dao động ±giây (VD: 5)"
+                android:inputType="number"
+                android:padding="12dp"
+                android:text="5"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/cbVoucher"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Tự động ghim Mã giảm giá (Voucher)"
+            android:textColor="#FFD54F"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etVoucherCycle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="#1E1E1E"
+            android:hint="Ghim mã sau mỗi bao nhiêu lượt SP? (VD: 3)"
+            android:inputType="number"
+            android:padding="12dp"
+            android:text="3"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:backgroundTint="#37474F"
+            android:text="BƯỚC 1: BẬT QUYỀN TRỢ NĂNG (ACCESSIBILITY)"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:backgroundTint="#37474F"
+            android:text="BƯỚC 2: CẤP QUYỀN HIỂN THỊ TRÊN APP KHÁC"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnLaunchPanel"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:backgroundTint="#00C853"
+            android:text="MỞ BẢNG ĐIỀU KHIỂN NỔI"
+            android:textColor="#000000"
+            android:textStyle="bold" />
+    </LinearLayout>
+</ScrollView>
