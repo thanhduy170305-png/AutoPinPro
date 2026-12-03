@@ -28,6 +28,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPlatformShopee: TextView
     private lateinit var btnPlatformTikTok: TextView
 
+    private lateinit var swAutoCloseCart: SwitchCompat
+    private lateinit var swCommentScan: SwitchCompat
+
     private lateinit var btnModeSeq: TextView
     private lateinit var btnModeRand: TextView
     private lateinit var btnModeSeed: TextView
@@ -74,6 +77,9 @@ class MainActivity : AppCompatActivity() {
         btnPlatformShopee = findViewById(R.id.btnPlatformShopee)
         btnPlatformTikTok = findViewById(R.id.btnPlatformTikTok)
 
+        swAutoCloseCart = findViewById(R.id.swAutoCloseCart)
+        swCommentScan = findViewById(R.id.swCommentScan)
+
         btnModeSeq = findViewById(R.id.btnModeSeq)
         btnModeRand = findViewById(R.id.btnModeRand)
         btnModeSeed = findViewById(R.id.btnModeSeed)
@@ -98,6 +104,9 @@ class MainActivity : AppCompatActivity() {
     private fun applySavedSettingsToUi() {
         selectedPlatform = PinConfig.platform
         selectedMode = PinConfig.mode
+
+        swAutoCloseCart.isChecked = PinConfig.autoCloseCart
+        swCommentScan.isChecked = PinConfig.enableCommentScan
 
         etMaxCount.setText(PinConfig.maxCount.toString())
         etCustomList.setText(PinConfig.customList.joinToString(", "))
@@ -138,6 +147,12 @@ class MainActivity : AppCompatActivity() {
         btnPlatformTikTok.setOnClickListener {
             selectedPlatform = Platform.TIKTOK
             updatePlatformUi()
+        }
+
+        swCommentScan.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked && !swAutoCloseCart.isChecked) {
+                swAutoCloseCart.isChecked = true
+            }
         }
 
         btnModeSeq.setOnClickListener {
@@ -197,6 +212,8 @@ class MainActivity : AppCompatActivity() {
     private fun saveCurrentSettings() {
         PinConfig.platform = selectedPlatform
         PinConfig.mode = selectedMode
+        PinConfig.autoCloseCart = swAutoCloseCart.isChecked
+        PinConfig.enableCommentScan = swCommentScan.isChecked
         PinConfig.maxCount = etMaxCount.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 10
         PinConfig.customList = etCustomList.text.toString()
             .split(",", " ", ";")

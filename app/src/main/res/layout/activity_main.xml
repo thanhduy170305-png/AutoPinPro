@@ -53,7 +53,7 @@
                         android:background="@drawable/bg_badge_ok"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="v4.0"
+                        android:text="v5.0"
                         android:textColor="#00E676"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -63,7 +63,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Tự mở giỏ hàng, ghim SP &amp; 30s Voucher an toàn"
+                    android:text="Tự đóng giỏ, quét bình luận khách hỏi mã &amp; ghim ngay"
                     android:textColor="#8B949E"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -108,7 +108,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="1. Quyền Trợ Năng (Tự bấm ghim)"
+                        android:text="1. Quyền Trợ Năng (Tự bấm &amp; đọc bình luận)"
                         android:textColor="#FFFFFF"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -235,7 +235,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Card 3: Kịch bản Seeding & Ghim sản phẩm -->
+        <!-- Card 3: Chế độ thông minh (Đóng giỏ + Quét bình luận) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -248,7 +248,103 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="KỊCH BẢN GHIM &amp; SEEDING SẢN PHẨM"
+                android:text="TỰ ĐÓNG GIỎ &amp; QUÉT BÌNH LUẬN KHÁCH HỎI MÃ"
+                android:textColor="#00E676"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tự đóng giỏ hàng xuống sau khi ghim"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Ghim xong tự thu giỏ hàng để thoáng màn hình xem bình luận"
+                        android:textColor="#8B949E"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swAutoCloseCart"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginBottom="10dp"
+                android:background="#262E3A" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Quét bình luận khách hỏi mã SP"
+                        android:textColor="#26C6DA"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Khách cmt mã 1, số 8, lên 8, ghim 1... tự mở giỏ ghim ngay"
+                        android:textColor="#8B949E"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swCommentScan"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Card 4: Kịch bản Seeding & Ghim sản phẩm -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="KỊCH BẢN GHIM TỰ ĐỘNG KHI CHƯA CÓ KHÁCH HỎI"
                 android:textColor="#8B949E"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -314,7 +410,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
-                    android:text="Tổng số lượng sản phẩm muốn ghim (từ SP #1 đến #N):"
+                    android:text="Tổng số lượng sản phẩm trong giỏ (từ SP #1 đến #N):"
                     android:textColor="#C9D1D9"
                     android:textSize="12sp" />
 
@@ -363,7 +459,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Card 4: Thời gian giữ ghim & Mã giảm giá -->
+        <!-- Card 5: Thời gian giữ ghim & Mã giảm giá -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -535,7 +631,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tự bấm 30s Voucher, không bao giờ bấm nút Back/Tắt Live"
+                        android:text="Tự mở 30s Voucher bấm hiển thị, không bấm nhầm Tắt Live"
                         android:textColor="#8B949E"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -593,7 +689,7 @@
             android:layout_marginTop="10dp"
             android:layout_marginBottom="16dp"
             android:gravity="center"
-            android:text="App sẽ tự mở Giỏ hàng khi cần • Không bấm nhầm nút Tắt Live"
+            android:text="Ghim xong tự đóng giỏ xuống • Khách hỏi mã lập tức ghim ưu tiên"
             android:textColor="#6E7681"
             android:textSize="11sp" />
     </LinearLayout>

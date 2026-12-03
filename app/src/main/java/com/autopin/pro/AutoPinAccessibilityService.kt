@@ -22,14 +22,24 @@ class AutoPinAccessibilityService : AccessibilityService() {
     private var activeTask: Runnable? = null
     private var countdownTask: Runnable? = null
 
+    @Volatile private var isBusyAction: Boolean = false
+    @Volatile private var lastPinTimestampMs: Long = 0L
+
+    // Hàng đợi ưu tiên sản phẩm do khách hỏi trong bình luận
+    private val commentRequestQueue = ArrayDeque<Int>()
+    private val handledComments = LinkedHashMap<String, Long>()
+    private val recentCommentPinTime = HashMap<Int, Long>()
+
     private val pinKeywordsShopee = listOf("hiển thị", "ghim", "hiện", "show", "pin")
     private val pinKeywordsTikTok = listOf("ghim", "pin", "hiển thị", "show")
-    private val alreadyPinnedKeywords = listOf("đang hiển thị", "đang ghim", "đã ghim", "pinned", "bỏ ghim", "hủy ghim", "huỷ ghim")
+    private val alreadyPinnedKeywords = listOf(
+        "đang hiển thị", "đang ghim", "đã ghim", "pinned", "bỏ ghim", "hủy ghim", "huỷ ghim"
+    )
 
     private val hardBlockKeywords = listOf(
         "kết thúc", "xác nhận", "thoát", "dịch vụ hiển thị", "đang chạy dịch vụ",
         "bỏ ghim", "hủy ghim", "huỷ ghim", "đang ghim", "đang hiển thị",
-        "đã ghim", "ẩn", "unpin", "pinned", "hide", "remove", "xóa", "xoá", "đấu giá"
+        "đã ghim", "ẩn", "dừng", "unpin", "pinned", "hide", "remove", "xóa", "xoá", "đấu giá"
     )
 
     private val voucherEntryKeywords = listOf(
@@ -39,13 +49,36 @@ class AutoPinAccessibilityService : AccessibilityService() {
         "hiển thị", "hiển thị 30s", "phát", "tung", "bắt đầu", "ghim", "pin", "show"
     )
 
+    private val blockedCommentSubstrings = listOf(
+        "miễn phí vận chuyển", "mien phi van chuyen", "cho đơn từ", "cho don tu",
+        "khám phá shopee", "kham pha shopee", "30s voucher", "dịch vụ hiển thị",
+        "top nhà sáng tạo", "đã vào phòng", "vừa vào", "đã thích", "đã chia sẻ",
+        "đã theo dõi", "vừa mua", "đang mua", "kết thúc livestream", "free ship",
+        "freeship", "ổn định", "dữ liệu", "thay đổi", "bình luận", "đấu giá",
+        "xem thêm", "chỉnh sửa", "thêm sản phẩm", "đang hiển thị"
+    )
+
+    private val cartTotalRegex = Regex("""sản\s*phẩm\s*\((\d{1,3})\)""", RegexOption.IGNORE_CASE)
+
+    private val keywordProductRegex = Regex(
+        """(?:^|[\s,.;:!?()\[\]/-])(?:mã\s*số|ma\s*so|mã\s*sp|ma\s*sp|mã|ma|ms|số|so|sp|sản\s*phẩm|san\s*pham|ghim\s*mã|ghim\s*số|ghim|lên\s*mã|len\s*ma|lên\s*số|len\s*so|lên|len|xem\s*mã|xem\s*số|xem|giỏ|gio|link|m|#)\s*[:#.\-]?\s*(\d{1,3})(?=$|[\s,.;:!?()\[\]/])""",
+        RegexOption.IGNORE_CASE
+    )
+    private val unitAfterNumRegex = Regex(
+        """^\d{1,3}\s*(?:k|đ|d|vnđ|vnd|s|giây|phút|p|h|giờ|ml|l|lít|g|gr|kg|cm|mm|%|cái|chai|hũ|hộp|túi|set|combo)(?=$|[\s,.;:!?])""",
+        RegexOption.IGNORE_CASE
+    )
+    private val tailUnitRegex = Regex("""^(?:k|đ|d|vnđ|vnd|s|ml|l|g|gr|kg|cm|mm|%)""", RegexOption.IGNORE_CASE)
+    private val priceRegex = Regex("""\d+[.,]\d{3}""")
+    private val standaloneNumRegex = Regex("""^#?\s*(\d{1,3})\s*[?!.]*$""")
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Không xử lý sự kiện thừa để tránh tốn CPU và lag livestream
+        // Quét theo chu kỳ trong bộ đếm để tiết kiệm pin và giữ livestream mượt
     }
 
     override fun onInterrupt() {
@@ -60,6 +93,10 @@ class AutoPinAccessibilityService : AccessibilityService() {
 
     fun startLoop() {
         stopLoop()
+        isBusyAction = false
+        commentRequestQueue.clear()
+        handledComments.clear()
+        recentCommentPinTime.clear()
         PinConfig.updateStatus("Đang khởi động...")
         postTask(800L) { runOneCycle() }
     }
@@ -69,12 +106,16 @@ class AutoPinAccessibilityService : AccessibilityService() {
         countdownTask?.let { handler.removeCallbacks(it) }
         activeTask = null
         countdownTask = null
+        isBusyAction = false
     }
 
     fun triggerVoucherPinNow() {
+        if (isBusyAction) return
+        isBusyAction = true
         PinConfig.updateStatus("Đang mở 30s Voucher...")
         handler.post {
             executeVoucherPin { success, reason ->
+                isBusyAction = false
                 val label = if (success) "Đã ghim Mã GG ✓" else reason
                 PinConfig.updateStatus("$label • Tổng: ${PinConfig.totalPinned}")
             }
@@ -90,17 +131,38 @@ class AutoPinAccessibilityService : AccessibilityService() {
         handler.postDelayed(r, delayMs)
     }
 
-    private fun startCountdownAndNext(prefix: String, seconds: Int) {
+    private fun startCountdownAndWatchComments(prefix: String, seconds: Int) {
         countdownTask?.let { handler.removeCallbacks(it) }
         var remain = seconds
         val tick = object : Runnable {
             override fun run() {
-                if (!PinConfig.isRunning) return
+                if (!PinConfig.isRunning || isBusyAction) return
+
+                dismissEndLiveDialogIfPresent()
+
+                if (PinConfig.enableCommentScan) {
+                    scanLiveCommentsIntoQueue()
+                    val now = System.currentTimeMillis()
+                    if (commentRequestQueue.isNotEmpty() && now - lastPinTimestampMs >= 3000L) {
+                        val reqProduct = commentRequestQueue.removeFirst()
+                        countdownTask = null
+                        runPriorityCommentPin(reqProduct)
+                        return
+                    }
+                }
+
                 if (remain <= 0) {
+                    countdownTask = null
                     runOneCycle()
                     return
                 }
-                PinConfig.updateStatus("$prefix • ${remain}s (Tổng: ${PinConfig.totalPinned})")
+
+                val statusPrefix = if (PinConfig.enableCommentScan && remain <= seconds - 2) {
+                    "Xem BL"
+                } else {
+                    prefix
+                }
+                PinConfig.updateStatus("$statusPrefix • ${remain}s (Tổng: ${PinConfig.totalPinned})")
                 remain--
                 handler.postDelayed(this, 1000L)
             }
@@ -109,44 +171,245 @@ class AutoPinAccessibilityService : AccessibilityService() {
         handler.post(tick)
     }
 
-    private fun runOneCycle() {
-        if (!PinConfig.isRunning) return
+    private fun runPriorityCommentPin(requestedProduct: Int) {
+        if (!PinConfig.isRunning || isBusyAction) return
+        isBusyAction = true
+        PinConfig.updateStatus("Khách hỏi SP #$requestedProduct → Mở giỏ...")
 
-        // Tự hủy hộp thoại "Kết thúc Livestream?" nếu chẳng may xuất hiện
+        ensureCartOpenAndPin(requestedProduct) { success, note ->
+            lastPinTimestampMs = System.currentTimeMillis()
+            if (success) {
+                PinConfig.totalPinned++
+                recentCommentPinTime[requestedProduct] = lastPinTimestampMs
+            }
+
+            val resultLabel = if (success) {
+                "Khách #$requestedProduct $note"
+            } else {
+                "Không thấy #$requestedProduct"
+            }
+
+            finishCycleAndMaybeCloseCart(resultLabel)
+        }
+    }
+
+    private fun runOneCycle() {
+        if (!PinConfig.isRunning || isBusyAction) return
+
         if (dismissEndLiveDialogIfPresent()) {
             postTask(900L) { runOneCycle() }
             return
         }
 
-        // Kiểm tra đến chu kỳ tung Mã giảm giá
+        if (PinConfig.enableCommentScan && commentRequestQueue.isNotEmpty()) {
+            val req = commentRequestQueue.removeFirst()
+            runPriorityCommentPin(req)
+            return
+        }
+
         if (PinConfig.enableVoucher && PinConfig.pinnedSinceVoucher >= PinConfig.voucherEveryN) {
             PinConfig.pinnedSinceVoucher = 0
+            isBusyAction = true
             PinConfig.updateStatus("Đến lượt tung Mã giảm giá...")
             executeVoucherPin { success, reason ->
+                isBusyAction = false
+                lastPinTimestampMs = System.currentTimeMillis()
                 val waitSec = PinConfig.nextDelaySeconds()
-                val label = if (success) "Đã tung Mã GG ✓" else reason
-                startCountdownAndNext(label, waitSec)
+                val label = if (success) "Mã GG ✓" else reason
+                startCountdownAndWatchComments(label, waitSec)
             }
             return
         }
 
         val targetIndex = PinConfig.nextTargetProduct()
-        PinConfig.updateStatus("Chuẩn bị ghim SP #$targetIndex...")
+        isBusyAction = true
+        PinConfig.updateStatus("Đang ghim SP #$targetIndex...")
         ensureCartOpenAndPin(targetIndex) { success, note ->
-            val waitSec = PinConfig.nextDelaySeconds()
+            lastPinTimestampMs = System.currentTimeMillis()
             if (success) {
                 PinConfig.totalPinned++
                 PinConfig.pinnedSinceVoucher++
-                startCountdownAndNext("SP #$targetIndex $note", waitSec)
-            } else {
-                startCountdownAndNext(note, waitSec)
+            }
+            val resultLabel = if (success) "SP #$targetIndex $note" else note
+            finishCycleAndMaybeCloseCart(resultLabel)
+        }
+    }
+
+    private fun finishCycleAndMaybeCloseCart(resultLabel: String) {
+        val waitSec = PinConfig.nextDelaySeconds()
+        if (PinConfig.autoCloseCart || PinConfig.enableCommentScan) {
+            PinConfig.updateStatus("$resultLabel • Đang đóng giỏ...")
+            postTask(650L) {
+                closeCartSheetSafely {
+                    isBusyAction = false
+                    startCountdownAndWatchComments(resultLabel, waitSec)
+                }
+            }
+        } else {
+            isBusyAction = false
+            startCountdownAndWatchComments(resultLabel, waitSec)
+        }
+    }
+
+    private fun scanLiveCommentsIntoQueue() {
+        val nodes = collectTargetAppNodes()
+        if (nodes.isEmpty() || isProductSheetOpen(nodes)) return
+
+        val metrics = resources.displayMetrics
+        val w = metrics.widthPixels
+        val h = metrics.heightPixels
+        val now = System.currentTimeMillis()
+        val maxProduct = PinConfig.maxAllowedCommentProduct()
+
+        if (handledComments.size > 150) {
+            val iter = handledComments.entries.iterator()
+            while (iter.hasNext()) {
+                val entry = iter.next()
+                if (now - entry.value > 180_000L) iter.remove()
+            }
+        }
+
+        for (node in nodes) {
+            val raw = node.text?.toString()?.trim() ?: continue
+            if (raw.isEmpty() || raw.length > 160) continue
+
+            val rect = Rect().apply { node.getBoundsInScreen(this) }
+            if (rect.top < h * 0.38 || rect.bottom > h * 0.86) continue
+            if (rect.left > w * 0.80) continue
+            if (PinConfig.panelBounds.contains(rect.centerX(), rect.centerY())) continue
+
+            val normalizedKey = raw.lowercase().replace(Regex("""\s+"""), " ")
+            val prevSeen = handledComments[normalizedKey]
+            if (prevSeen != null && now - prevSeen < 180_000L) continue
+
+            val productNum = extractRequestedProductNumber(raw, maxProduct) ?: continue
+            handledComments[normalizedKey] = now
+
+            val lastPinnedThis = recentCommentPinTime[productNum] ?: 0L
+            if (now - lastPinnedThis < 18_000L) continue
+
+            if (!commentRequestQueue.contains(productNum)) {
+                commentRequestQueue.addLast(productNum)
             }
         }
     }
 
-    /**
-     * Đảm bảo bảng Giỏ hàng đang mở trước khi quét số SP và bấm Ghim/Hiển thị.
-     */
+    private fun extractRequestedProductNumber(rawText: String, maxProduct: Int): Int? {
+        val t = rawText.trim().lowercase()
+        if (t.isEmpty() || t.length > 160) return null
+        if (blockedCommentSubstrings.any { bad -> t.contains(bad) }) return null
+
+        val msg = if (t.contains(":")) {
+            t.substringAfter(":").trim()
+        } else {
+            t
+        }
+        if (msg.isEmpty()) return null
+
+        val kwMatch = keywordProductRegex.find(msg)
+        if (priceRegex.containsMatchIn(msg) && kwMatch == null) return null
+        if (unitAfterNumRegex.containsMatchIn(msg)) return null
+
+        if (kwMatch != null) {
+            val numGroup = kwMatch.groups[1] ?: return null
+            val num = numGroup.value.toIntOrNull() ?: return null
+            val tail = msg.substring(numGroup.range.last + 1)
+            if (!tailUnitRegex.containsMatchIn(tail) && num in 1..maxProduct) {
+                return num
+            }
+        }
+
+        val standalone = standaloneNumRegex.matchEntire(msg)
+        if (standalone != null) {
+            val num = standalone.groupValues[1].toIntOrNull()
+            if (num != null && num in 1..maxProduct) {
+                return num
+            }
+        }
+
+        return null
+    }
+
+    private fun closeCartSheetSafely(onClosed: () -> Unit) {
+        val nodes = collectTargetAppNodes()
+        if (!isProductSheetOpen(nodes)) {
+            onClosed()
+            return
+        }
+
+        val sheetTopY = detectSheetTopY(nodes)
+        tapSafeDismissScrim(sheetTopY)
+
+        postTask(750L) {
+            val afterNodes = collectTargetAppNodes()
+            if (!isProductSheetOpen(afterNodes)) {
+                onClosed()
+                return@postTask
+            }
+
+            swipeDownToDismissSheet(detectSheetTopY(afterNodes))
+            postTask(750L) {
+                dismissEndLiveDialogIfPresent()
+                onClosed()
+            }
+        }
+    }
+
+    private fun detectSheetTopY(nodes: List<AccessibilityNodeInfo>): Float {
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        val headerNode = nodes.firstOrNull { node ->
+            val t = nodeText(node)
+            val r = Rect().apply { node.getBoundsInScreen(this) }
+            r.top > h * 0.18f && r.top < h * 0.55f &&
+                (t.startsWith("sản phẩm") || t == "chỉnh sửa" || t.contains("thêm sản phẩm"))
+        }
+        if (headerNode != null) {
+            val r = Rect().apply { headerNode.getBoundsInScreen(this) }
+            return r.top.toFloat()
+        }
+        return h * 0.28f
+    }
+
+    private fun tapSafeDismissScrim(sheetTopY: Float) {
+        val metrics = resources.displayMetrics
+        val w = metrics.widthPixels.toFloat()
+        val h = metrics.heightPixels.toFloat()
+        val density = metrics.density
+
+        val targetY = (sheetTopY - 38f * density).coerceIn(h * 0.17f, h * 0.24f)
+        val candidateXs = listOf(w * 0.86f, w * 0.12f, w * 0.50f, w * 0.72f, w * 0.28f)
+        val panel = PinConfig.panelBounds
+
+        val chosenX = candidateXs.firstOrNull { cx ->
+            !panel.contains(cx.toInt(), targetY.toInt()) && !isInEndLiveDangerZone(cx, targetY)
+        } ?: (w * 0.12f)
+
+        dispatchHumanTap(chosenX, targetY)
+    }
+
+    private fun swipeDownToDismissSheet(sheetTopY: Float) {
+        val metrics = resources.displayMetrics
+        val w = metrics.widthPixels.toFloat()
+        val h = metrics.heightPixels.toFloat()
+
+        val startY = (sheetTopY + 18f * metrics.density).coerceIn(h * 0.25f, h * 0.45f)
+        val endY = h * 0.86f
+        val panel = PinConfig.panelBounds
+        val candidateXs = listOf(w * 0.50f, w * 0.25f, w * 0.75f)
+        val startX = candidateXs.firstOrNull { cx ->
+            !panel.contains(cx.toInt(), startY.toInt())
+        } ?: (w * 0.50f)
+
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(startX + Random.nextInt(-12, 13), endY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, Random.nextLong(260, 360)))
+            .build()
+        dispatchGesture(gesture, null, null)
+    }
+
     private fun ensureCartOpenAndPin(
         targetIndex: Int,
         onComplete: (Boolean, String) -> Unit
@@ -158,33 +421,57 @@ class AutoPinAccessibilityService : AccessibilityService() {
             return
         }
 
+        updateDetectedCartCount(nodes)
+
         if (isProductSheetOpen(nodes)) {
             PinConfig.updateStatus("Đang tìm SP #$targetIndex...")
-            findAndPinInOpenCart(targetIndex, attemptsLeft = 7, onComplete = onComplete)
+            findAndPinInOpenCart(targetIndex, attemptsLeft = 8, onComplete = onComplete)
             return
         }
 
-        // Giỏ hàng chưa mở → tự động mở Giỏ hàng trên màn hình Live
-        PinConfig.updateStatus("Đang tự mở Giỏ hàng...")
+        PinConfig.updateStatus("Đang mở Giỏ hàng...")
         val opened = tapOpenCartButton(nodes)
         if (!opened) {
             onComplete(false, "Hãy mở Giỏ hàng Live")
             return
         }
 
-        postTask(1400L) {
+        postTask(1350L) {
             val afterNodes = collectTargetAppNodes()
+            updateDetectedCartCount(afterNodes)
             if (isProductSheetOpen(afterNodes)) {
                 PinConfig.updateStatus("Đang tìm SP #$targetIndex...")
-                findAndPinInOpenCart(targetIndex, attemptsLeft = 7, onComplete = onComplete)
+                findAndPinInOpenCart(targetIndex, attemptsLeft = 8, onComplete = onComplete)
             } else {
                 onComplete(false, "Không mở được Giỏ hàng")
             }
         }
     }
 
+    private fun updateDetectedCartCount(nodes: List<AccessibilityNodeInfo>) {
+        for (node in nodes) {
+            val t = nodeText(node)
+            val m = cartTotalRegex.find(t)
+            if (m != null) {
+                val count = m.groupValues[1].toIntOrNull()
+                if (count != null && count in 1..500) {
+                    PinConfig.detectedCartCount = count
+                    return
+                }
+            }
+        }
+    }
+
     private fun isProductSheetOpen(nodes: List<AccessibilityNodeInfo>): Boolean {
         val h = resources.displayMetrics.heightPixels
+        val hasCartHeader = nodes.any { node ->
+            val t = nodeText(node)
+            val r = Rect().apply { node.getBoundsInScreen(this) }
+            r.top > h * 0.18 && r.top < h * 0.55 &&
+                (cartTotalRegex.containsMatchIn(t) || t == "+ thêm sản phẩm")
+        }
+        if (hasCartHeader) return true
+
         val pinOrPinnedInSheet = nodes.count { node ->
             val r = Rect().apply { node.getBoundsInScreen(this) }
             if (r.top < h * 0.22 || r.bottom > h * 0.94) return@count false
@@ -199,7 +486,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
         val h = metrics.heightPixels
 
         if (PinConfig.platform == Platform.SHOPEE) {
-            // Ưu tiên 1: Nút "Thay đổi" ngay dưới thẻ SP đang ghim góc trái trên
             val changeBtn = nodes.firstOrNull { node ->
                 val txt = nodeText(node)
                 val r = Rect().apply { node.getBoundsInScreen(this) }
@@ -209,7 +495,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
                 return safeTapNode(changeBtn)
             }
 
-            // Ưu tiên 2: Biểu tượng giỏ hàng màu cam góc dưới bên trái (chứa số SP như "10" hoặc desc giỏ hàng)
             val bagBtn = nodes.firstOrNull { node ->
                 val r = Rect().apply { node.getBoundsInScreen(this) }
                 if (r.centerX() > w * 0.24 || r.centerY() < h * 0.80 || r.bottom > h * 0.96) {
@@ -225,7 +510,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
                 return safeTapNode(bagBtn)
             }
         } else {
-            // TikTok Live: tìm nút Giỏ hàng / Sản phẩm / Cửa hàng ở thanh công cụ dưới
             val tiktokBag = nodes.firstOrNull { node ->
                 val r = Rect().apply { node.getBoundsInScreen(this) }
                 if (r.centerY() < h * 0.72 || r.bottom > h * 0.97) return@firstOrNull false
@@ -253,9 +537,9 @@ class AutoPinAccessibilityService : AccessibilityService() {
         }
 
         val allNodes = collectTargetAppNodes()
+        updateDetectedCartCount(allNodes)
         val h = resources.displayMetrics.heightPixels
 
-        // 1. Tìm đúng số thứ tự sản phẩm trong vùng danh sách giỏ hàng (tránh số 1 của thẻ live phía trên)
         val indexNode = allNodes.firstOrNull { node ->
             val r = Rect().apply { node.getBoundsInScreen(this) }
             r.top > h * 0.25 && r.bottom < h * 0.93 && isExactProductIndex(nodeText(node), targetIndex)
@@ -269,7 +553,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
                     return
                 }
             }
-            // Nếu dòng đó đã đang ghim sẵn, ghi nhận thành công để chuyển tiếp
             val alreadyPinned = findAlreadyPinnedNearNode(indexNode, allNodes)
             if (alreadyPinned != null) {
                 onComplete(true, "đang ghim")
@@ -277,7 +560,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. Fallback ở lượt cuối: bấm theo vị trí nút Hiển thị/Ghim đang thấy trong giỏ
         if (attemptsLeft <= 1) {
             val visiblePins = allNodes
                 .filter { node ->
@@ -300,7 +582,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
             return
         }
 
-        // 3. Tự cuộn lên hoặc xuống trong vùng danh sách giỏ hàng
         val visibleIndices = allNodes.mapNotNull { node ->
             val r = Rect().apply { node.getBoundsInScreen(this) }
             if (r.top > h * 0.25 && r.bottom < h * 0.93) {
@@ -319,18 +600,15 @@ class AutoPinAccessibilityService : AccessibilityService() {
                 else -> true
             }
         } else {
-            attemptsLeft > 3
+            attemptsLeft > 4
         }
 
         swipeCartListHumanLike(scrollDown)
-        postTask(950L) {
+        postTask(900L) {
             findAndPinInOpenCart(targetIndex, attemptsLeft - 1, onComplete)
         }
     }
 
-    /**
-     * Tung & ghim Mã giảm giá (30s Voucher) tuyệt đối KHÔNG bấm nút Back.
-     */
     private fun executeVoucherPin(onDone: (Boolean, String) -> Unit) {
         if (dismissEndLiveDialogIfPresent()) {
             onDone(false, "Đã huỷ popup thoát")
@@ -343,28 +621,25 @@ class AutoPinAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Nếu đang ở trong bảng Giỏ hàng (che mất nút 30s Voucher ở thanh dưới),
-        // chạm vào vùng trống an toàn phía trên cùng để đóng Giỏ hàng trước (KHÔNG dùng Back)
         val entryNow = findVoucherEntryButton(nodes)
         if (entryNow == null && isProductSheetOpen(nodes)) {
             PinConfig.updateStatus("Đóng giỏ để mở Mã GG...")
-            tapSafeDismissSheetArea()
-            handler.postDelayed({
+            closeCartSheetSafely {
                 val refreshed = collectTargetAppNodes()
                 val entryAfter = findVoucherEntryButton(refreshed)
                 if (entryAfter != null) {
                     openVoucherAndTapAction(entryAfter, onDone)
                 } else {
-                    onDone(false, "Không thấy nút 30s Voucher")
+                    onDone(false, "Không thấy 30s Voucher")
                 }
-            }, 950L)
+            }
             return
         }
 
         if (entryNow != null) {
             openVoucherAndTapAction(entryNow, onDone)
         } else {
-            onDone(false, "Không thấy nút 30s Voucher")
+            onDone(false, "Không thấy 30s Voucher")
         }
     }
 
@@ -389,7 +664,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
 
             val actionBtn = popupNodes.firstOrNull { node ->
                 val r = Rect().apply { node.getBoundsInScreen(this) }
-                // Chỉ nhận nút nằm trong bảng popup Mã giảm giá (tránh thanh nav dưới cùng và vùng trên)
                 if (r.top < h * 0.28 || r.bottom > h * 0.90) return@firstOrNull false
                 val t = nodeText(node)
                 if (t.isEmpty() || t.length > 20) return@firstOrNull false
@@ -397,14 +671,14 @@ class AutoPinAccessibilityService : AccessibilityService() {
                 voucherActionKeywords.any { kw -> t == kw || t.startsWith(kw) }
             }
 
-            if (actionBtn != null && safeTapNode(actionBtn)) {
+            val pinned = actionBtn != null && safeTapNode(actionBtn)
+            handler.postDelayed({
+                tapSafeDismissScrim(h * 0.30f)
                 handler.postDelayed({
-                    onDone(true, "Đã ghim Mã GG ✓")
-                }, 700L)
-            } else {
-                // Nếu mã đang chạy đếm ngược hoặc không có mã khả dụng, KHÔNG bấm Back!
-                onDone(false, "Mã đang chạy / hết mã")
-            }
+                    dismissEndLiveDialogIfPresent()
+                    if (pinned) onDone(true, "Mã GG ✓") else onDone(false, "Mã đang chạy / hết mã")
+                }, 600L)
+            }, 700L)
         }, 1400L)
     }
 
@@ -412,7 +686,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
         val h = resources.displayMetrics.heightPixels
         return nodes.firstOrNull { node ->
             val r = Rect().apply { node.getBoundsInScreen(this) }
-            // Nút 30s Voucher / Mã giảm giá luôn nằm ở thanh công cụ dưới hoặc tab trong sheet
             if (r.top < h * 0.25 || r.bottom > h * 0.97) return@firstOrNull false
             val combined = "${nodeText(node)} ${nodeDesc(node)}".trim()
             if (combined.isEmpty() || combined.length > 30) return@firstOrNull false
@@ -421,33 +694,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * Chạm vào vùng nền mờ phía trên cùng (giữa trái, tránh nút X góc phải trên và tránh bảng nổi AutoPin)
-     * để hạ bottom-sheet Giỏ hàng mà không bao giờ bấm Back.
-     */
-    private fun tapSafeDismissSheetArea() {
-        val metrics = resources.displayMetrics
-        val w = metrics.widthPixels.toFloat()
-        val h = metrics.heightPixels.toFloat()
-
-        val candidates = listOf(
-            Pair(w * 0.50f, h * 0.14f),
-            Pair(w * 0.35f, h * 0.16f),
-            Pair(w * 0.55f, h * 0.20f),
-            Pair(w * 0.20f, h * 0.15f)
-        )
-
-        val panel = PinConfig.panelBounds
-        val safePoint = candidates.firstOrNull { (cx, cy) ->
-            !panel.contains(cx.toInt(), cy.toInt()) && !isInEndLiveDangerZone(cx, cy)
-        } ?: Pair(w * 0.50f, h * 0.13f)
-
-        dispatchHumanTap(safePoint.first, safePoint.second)
-    }
-
-    /**
-     * Bảo vệ tuyệt đối: Nếu hộp thoại "Kết thúc Livestream?" xuất hiện, lập tức bấm "Huỷ".
-     */
     private fun dismissEndLiveDialogIfPresent(): Boolean {
         val nodes = collectTargetAppNodes()
         val hasEndLivePrompt = nodes.any { node ->
@@ -471,9 +717,6 @@ class AutoPinAccessibilityService : AccessibilityService() {
         return true
     }
 
-    /**
-     * Vùng nguy hiểm chứa nút X tắt Live ở góc trên bên phải màn hình.
-     */
     private fun isInEndLiveDangerZone(x: Float, y: Float): Boolean {
         val metrics = resources.displayMetrics
         val w = metrics.widthPixels.toFloat()
@@ -490,10 +733,8 @@ class AutoPinAccessibilityService : AccessibilityService() {
         val cx = rect.centerX().toFloat()
         val cy = rect.centerY().toFloat()
 
-        // Chặn tuyệt đối không cho chạm vùng nút X tắt Live
         if (isInEndLiveDangerZone(cx, cy)) return false
 
-        // Nếu nút bị bảng nổi của AutoPin che đúng tâm, dùng ACTION_CLICK trực tiếp vào node thay vì chạm tọa độ
         if (PinConfig.panelBounds.contains(cx.toInt(), cy.toInt())) {
             var cur: AccessibilityNodeInfo? = node
             repeat(4) {

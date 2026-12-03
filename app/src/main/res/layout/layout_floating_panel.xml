@@ -8,7 +8,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_floating_card"
-        android:minWidth="236dp"
+        android:minWidth="244dp"
         android:orientation="vertical"
         android:padding="10dp">
 

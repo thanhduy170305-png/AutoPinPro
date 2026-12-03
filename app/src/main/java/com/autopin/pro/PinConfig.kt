@@ -16,10 +16,13 @@ object PinConfig {
     @Volatile var jitterSec: Int = 4
     @Volatile var enableVoucher: Boolean = true
     @Volatile var voucherEveryN: Int = 3
+    @Volatile var autoCloseCart: Boolean = true
+    @Volatile var enableCommentScan: Boolean = true
+
     @Volatile var isRunning: Boolean = false
     @Volatile var totalPinned: Int = 0
+    @Volatile var detectedCartCount: Int = 0
 
-    // Vùng vị trí hiện tại của bảng điều khiển nổi để dịch vụ không chạm đè lên
     @Volatile var panelBounds: Rect = Rect()
 
     private var seqCursor: Int = 0
@@ -30,7 +33,7 @@ object PinConfig {
     var onStatusUpdate: ((String) -> Unit)? = null
 
     fun saveSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v4_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v5_prefs", Context.MODE_PRIVATE)
         prefs.edit()
             .putString("platform", platform.name)
             .putString("mode", mode.name)
@@ -40,11 +43,13 @@ object PinConfig {
             .putInt("jitterSec", jitterSec)
             .putBoolean("enableVoucher", enableVoucher)
             .putInt("voucherEveryN", voucherEveryN)
+            .putBoolean("autoCloseCart", autoCloseCart)
+            .putBoolean("enableCommentScan", enableCommentScan)
             .apply()
     }
 
     fun loadSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v4_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v5_prefs", Context.MODE_PRIVATE)
         platform = runCatching {
             Platform.valueOf(prefs.getString("platform", Platform.SHOPEE.name) ?: Platform.SHOPEE.name)
         }.getOrDefault(Platform.SHOPEE)
@@ -64,6 +69,8 @@ object PinConfig {
         jitterSec = prefs.getInt("jitterSec", 4).coerceAtLeast(0)
         enableVoucher = prefs.getBoolean("enableVoucher", true)
         voucherEveryN = prefs.getInt("voucherEveryN", 3).coerceAtLeast(1)
+        autoCloseCart = prefs.getBoolean("autoCloseCart", true)
+        enableCommentScan = prefs.getBoolean("enableCommentScan", true)
     }
 
     fun resetSession() {
@@ -72,6 +79,12 @@ object PinConfig {
         lastRandom = -1
         pinnedSinceVoucher = 0
         totalPinned = 0
+    }
+
+    fun maxAllowedCommentProduct(): Int {
+        if (detectedCartCount > 0) return detectedCartCount
+        val customMax = customList.maxOrNull() ?: 0
+        return maxOf(maxCount, customMax, 30)
     }
 
     fun nextTargetProduct(): Int {
