@@ -3,7 +3,6 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
 
-    <!-- Chế độ bảng điều khiển đầy đủ -->
     <LinearLayout
         android:id="@+id/panelExpanded"
         android:layout_width="wrap_content"
@@ -13,7 +12,6 @@
         android:orientation="vertical"
         android:padding="10dp">
 
-        <!-- Thanh tiêu đề nhỏ có Logo, Trạng thái & nút thu gọn/đóng -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -90,7 +88,6 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Hàng nút bấm thao tác 1 chạm -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -127,7 +124,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Chế độ thu gọn thành bong bóng Logo -->
     <FrameLayout
         android:id="@+id/panelCollapsed"
         android:layout_width="54dp"

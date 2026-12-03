@@ -53,7 +53,7 @@
                         android:background="@drawable/bg_badge_ok"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="v3.0"
+                        android:text="v4.0"
                         android:textColor="#00E676"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -63,7 +63,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Auto ghim sản phẩm &amp; mã giảm giá không cần tọa độ"
+                    android:text="Tự mở giỏ hàng, ghim SP &amp; 30s Voucher an toàn"
                     android:textColor="#8B949E"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -381,7 +381,6 @@
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
-            <!-- Nút chọn nhanh thời gian -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -536,7 +535,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tự mở mục Voucher bấm hiển thị rồi quay lại giỏ"
+                        android:text="Tự bấm 30s Voucher, không bao giờ bấm nút Back/Tắt Live"
                         android:textColor="#8B949E"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -578,7 +577,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Nút khởi chạy chính -->
         <Button
             android:id="@+id/btnLaunchPanel"
             android:layout_width="match_parent"
@@ -595,7 +593,7 @@
             android:layout_marginTop="10dp"
             android:layout_marginBottom="16dp"
             android:gravity="center"
-            android:text="Mẹo: Mở sẵn Giỏ hàng trong phiên Live rồi bấm CHẠY trên bảng nổi"
+            android:text="App sẽ tự mở Giỏ hàng khi cần • Không bấm nhầm nút Tắt Live"
             android:textColor="#6E7681"
             android:textSize="11sp" />
     </LinearLayout>

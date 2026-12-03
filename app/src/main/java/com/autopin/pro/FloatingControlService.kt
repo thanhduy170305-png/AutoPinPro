@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -52,7 +53,7 @@ class FloatingControlService : Service() {
     }
 
     private fun startForegroundNotification() {
-        val channelId = "autopin_v3_channel"
+        val channelId = "autopin_v4_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
@@ -63,7 +64,7 @@ class FloatingControlService : Service() {
         }
 
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("AutoPin Pro đang sẵn sàng")
+            .setContentTitle("AutoPin Pro v4 đang hoạt động")
             .setContentText("Bảng điều khiển nổi đang bật cho phiên Live")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
@@ -156,6 +157,7 @@ class FloatingControlService : Service() {
         btnMinimize.setOnClickListener {
             panelExpanded.visibility = View.GONE
             panelCollapsed.visibility = View.VISIBLE
+            floatingView.post { syncPanelBounds() }
         }
 
         btnClose.setOnClickListener {
@@ -164,16 +166,31 @@ class FloatingControlService : Service() {
             stopSelf()
         }
 
-        // Kéo thả bảng nổi đầy đủ
         attachDragListener(panelExpanded, onTap = null)
-
-        // Kéo thả bong bóng Logo (chạm nhẹ để bung lại bảng điều khiển)
         attachDragListener(panelCollapsed) {
             panelCollapsed.visibility = View.GONE
             panelExpanded.visibility = View.VISIBLE
+            floatingView.post { syncPanelBounds() }
+        }
+
+        floatingView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            syncPanelBounds()
         }
 
         windowManager.addView(floatingView, layoutParams)
+        floatingView.post { syncPanelBounds() }
+    }
+
+    private fun syncPanelBounds() {
+        if (!::floatingView.isInitialized) return
+        val loc = IntArray(2)
+        floatingView.getLocationOnScreen(loc)
+        PinConfig.panelBounds = Rect(
+            loc[0],
+            loc[1],
+            loc[0] + floatingView.width,
+            loc[1] + floatingView.height
+        )
     }
 
     private fun updateHeaderLabel() {
@@ -224,9 +241,11 @@ class FloatingControlService : Service() {
                         layoutParams.x = initialX + dx
                         layoutParams.y = initialY + dy
                         windowManager.updateViewLayout(floatingView, layoutParams)
+                        syncPanelBounds()
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
+                        syncPanelBounds()
                         if (!moved) {
                             onTap?.invoke()
                         }
@@ -241,6 +260,7 @@ class FloatingControlService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         PinConfig.onStatusUpdate = null
+        PinConfig.panelBounds = Rect()
         if (::floatingView.isInitialized) {
             try {
                 windowManager.removeView(floatingView)

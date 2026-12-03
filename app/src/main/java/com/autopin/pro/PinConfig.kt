@@ -1,6 +1,7 @@
 package com.autopin.pro
 
 import android.content.Context
+import android.graphics.Rect
 import kotlin.random.Random
 
 enum class Platform { SHOPEE, TIKTOK }
@@ -18,6 +19,9 @@ object PinConfig {
     @Volatile var isRunning: Boolean = false
     @Volatile var totalPinned: Int = 0
 
+    // Vùng vị trí hiện tại của bảng điều khiển nổi để dịch vụ không chạm đè lên
+    @Volatile var panelBounds: Rect = Rect()
+
     private var seqCursor: Int = 0
     private var customCursor: Int = 0
     private var lastRandom: Int = -1
@@ -26,7 +30,7 @@ object PinConfig {
     var onStatusUpdate: ((String) -> Unit)? = null
 
     fun saveSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v3_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v4_prefs", Context.MODE_PRIVATE)
         prefs.edit()
             .putString("platform", platform.name)
             .putString("mode", mode.name)
@@ -40,7 +44,7 @@ object PinConfig {
     }
 
     fun loadSettings(context: Context) {
-        val prefs = context.getSharedPreferences("autopin_v3_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("autopin_v4_prefs", Context.MODE_PRIVATE)
         platform = runCatching {
             Platform.valueOf(prefs.getString("platform", Platform.SHOPEE.name) ?: Platform.SHOPEE.name)
         }.getOrDefault(Platform.SHOPEE)
